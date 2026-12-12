@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { History, Moon, RotateCcw, Sun, UserRound, Zap } from 'lucide-react'
+import { Archive, History, Moon, RotateCcw, Sun, UserRound, Zap } from 'lucide-react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useAccount } from './context/account'
 import { HistoryPage, LoginPage, ProfilePage, SettingsPage } from './pages/Account'
@@ -8,6 +8,7 @@ import { HelpPage, NotFound, PrivacyPage } from './pages/Info'
 import { PairPage } from './pages/Pair'
 import { RecoveryPage } from './pages/Recovery'
 import { RoomPage } from './pages/Room'
+import { SmartExtractPage } from './pages/SmartExtract'
 
 export function App() {
   const { pathname, hash } = useLocation()
@@ -28,6 +29,7 @@ export function App() {
         <NavLink to="/send">Send</NavLink><NavLink to="/receive">Receive</NavLink>
         <NavLink to="/recovery"><RotateCcw size={14}/> Recovery</NavLink>
         <NavLink to="/history"><History size={15}/> History</NavLink>
+        <NavLink to="/smartextract"><Archive size={15}/> SmartExtract</NavLink>
       </nav>
       <div className="header-actions">
         <button className="icon-button theme-toggle" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggle}>
@@ -49,11 +51,12 @@ export function App() {
       <Route path="/settings" element={<SettingsPage theme={theme} toggle={toggle} />} />
       <Route path="/help" element={<HelpPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/smartextract" element={<SmartExtractPage />} />
       <Route path="*" element={<NotFound />} />
     </Routes></div>
     <footer className="site-footer"><div className="shell footer-inner">
       <Link to="/" className="brand"><span className="brand-mark"><Zap size={16}/></span>Flow<span>Drop</span></Link>
-      <nav aria-label="Footer"><Link to="/help">Help & FAQ</Link><Link to="/privacy">Privacy & security</Link><Link to="/settings">Settings</Link></nav>
+      <nav aria-label="Footer"><Link to="/smartextract">SmartExtract</Link><Link to="/help">Help & FAQ</Link><Link to="/privacy">Privacy & security</Link><Link to="/settings">Settings</Link></nav>
     </div></footer>
   </div>
 }

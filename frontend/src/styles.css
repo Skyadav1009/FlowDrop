@@ -200,6 +200,7 @@ svg { flex-shrink: 0; }
 .faq summary { font-weight: 650; font-size: 14px; }
 .faq p { margin-bottom: 0; }
 .prose-card h2:not(:first-child) { margin-top: 18px; }
+.install-steps { display: grid; gap: 6px; margin: 0 0 16px; padding-left: 22px; list-style: decimal; }
 @media (max-width: 790px) {
   .shell { width: calc(100% - 38px); }
   .hero { gap: 24px; padding: 46px 0; }
@@ -210,7 +211,7 @@ svg { flex-shrink: 0; }
 }
 @media (max-width: 560px) {
   .navbar { flex-wrap: wrap; padding-block: 11px 7px; gap: 8px; }
-  .nav-links { order: 3; width: 100%; justify-content: space-between; gap: 2px; }
+  .nav-links { order: 3; width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 2px; }
   .hero { grid-template-columns: 1fr; padding: 35px 0 28px; }
   .hero h1 { font-size: clamp(35px, 9vw, 54px); }
   .hero-copy > p { font-size: 14px; }

@@ -98,6 +98,8 @@ See the [benchmark procedure](docs/TESTING.md) for 1 MiB, 10 MiB, 100 MiB, 1 GiB
 
 ## Compatibility and limitations
 
+For local ZIP and ZIP64 extraction on Windows, [FlowDrop SmartExtract](https://github.com/Skyadav1009/ProgressiveExtractor/releases/latest) is a separate offline utility with a storage dry-run, NTFS progressive extraction and a recovery journal.
+
 Receiving requires browser support for secure-context OPFS and synchronous worker file handles. **Save as** also requires the native file picker, while **Download** uses an OPFS-backed file snapshot. Browser quotas, storage eviction and disabled site storage can prevent recovery. Staging and export may both occupy disk space. A source file may need to be reselected after a reload. File hashing adds a full read on the sender before sharing and a full read on the receiver before completion.
 
 Pairing codes expire after 15 minutes by default. Room credentials last 72 hours by default. Clear old staged copies from Recovery. See [security](docs/SECURITY.md) for trust boundaries, [architecture](docs/ARCHITECTURE.md) for scaling, and [interview preparation](docs/INTERVIEW_PREPARATION.md) for code walkthroughs.

@@ -22,6 +22,8 @@ _netrc
 *.pfx
 node_modules/
 dist/
+smartextract/build/
+/ProgressiveExtractor/
 backend/staticfiles/
 playwright-report/
 test-results/
