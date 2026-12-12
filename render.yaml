@@ -5,15 +5,15 @@ services:
     plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    startCommand: python manage.py migrate --noinput && daphne -b 0.0.0.0 -p $PORT config.asgi:application
+    startCommand: python manage.py migrate --noinput && exec daphne -b 0.0.0.0 -p "$PORT" config.asgi:application
     healthCheckPath: /api/v1/health/
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.14
+        value: 3.11.18
       - key: DJANGO_SETTINGS_MODULE
         value: config.settings.production
       - key: DJANGO_SECRET_KEY
-        generateValue: true
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: FRONTEND_ORIGINS

@@ -6,12 +6,30 @@ SQLite and one in-memory Channels process support local development and browser 
 
 ## Vercel, Render and Neon
 
-1. Create a Neon PostgreSQL database. Copy its TLS connection string to Render's `DATABASE_URL` secret. Neon documents a Free plan with 100 CU-hours and 1 GB of database storage per project, subject to account-level limits. The database holds metadata and can wake from scale-to-zero. [Neon plans](https://neon.com/docs/introduction/plans)
-2. Create the Render web service from `render.yaml`. Keep a single Daphne process with the default in-memory channel layer. Supply the frontend HTTPS origin in `FRONTEND_ORIGINS`. Render Free can sleep after 15 minutes without inbound HTTP or WebSocket activity, takes about a minute to wake, and uses ephemeral disk. The template runs migrations on start and persists metadata to Neon. [Render Free](https://render.com/docs/free) · [Render WebSockets](https://render.com/docs/websocket)
-3. Import the repo into Vercel with `frontend` as the root directory, using the Vite preset. If your actual Render hostname differs from `flowdrop-api.onrender.com`, change the API rewrite and CSP WebSocket host in `frontend/vercel.json`. Set `VITE_WS_ORIGIN` to the HTTPS Render origin. REST goes through the same-origin Vercel rewrite for refresh cookies, and the browser connects to Render directly for WSS. Vercel Hobby is for personal, noncommercial use and has usage caps. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite) · [External rewrites](https://vercel.com/docs/routing/rewrites) · [Hobby plan](https://vercel.com/docs/plans/hobby)
-4. Check `/api/v1/health/`, registration and refresh cookies, room pairing, WebSocket upgrade, and a two-device transfer. Configure an operator-approved STUN service for wider NAT traversal. Run `python manage.py check --deploy` with production settings. Schedule `python manage.py cleanup_transfers --retain-days 30` and `python manage.py flushexpiredtokens` through your deployment's available job mechanism.
+1. Choose the production Vercel hostname or custom domain. You'll use its full HTTPS origin in Render, for example `https://your-flowdrop.vercel.app`.
+2. Create a Neon PostgreSQL database and copy its TLS connection string from **Connect**. The database stores user and transfer metadata. [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app)
+3. In Render, choose **New → Blueprint**, connect the GitHub repo on `main`, and keep `render.yaml` as the Blueprint path. Fill in the three prompted settings below and deploy. Copy the web service's actual HTTPS URL from the Render dashboard and open `/api/v1/health/` on it. Expect `{"status":"ok"}`. [Render Blueprints](https://render.com/docs/infrastructure-as-code)
+4. In Vercel, import the same GitHub repo and use `main` as the production branch. Set **Root Directory** to `frontend`, **Framework Preset** to **Vite**, **Build Command** to `npm run build`, and **Output Directory** to `dist`. Add the Render HTTPS origin as the **Production** value of `VITE_WS_ORIGIN`, then deploy. The frontend uses the same value to proxy API requests and connect to Render over WSS. [Deploying Git repositories with Vercel](https://vercel.com/docs/git) · [Vercel environment variables](https://vercel.com/docs/environment-variables)
+5. Check the final frontend domain in Vercel. If it differs from the one you entered in Render, update `FRONTEND_ORIGINS` in Render to match and redeploy the web service. Use the exact origin with the `https://` scheme and omit any path or trailing slash. If you serve the app on multiple production domains, list their exact origins separated by commas.
 
-No accounts or public infrastructure are provisioned by this repository. Review provider limits before deployment. An established peer connection can carry bytes while signaling reconnects. A peer failure during a cold start will need signaling service availability before negotiation can resume.
+| Render setting | Value |
+| --- | --- |
+| `DATABASE_URL` | Neon TLS PostgreSQL connection string |
+| `DJANGO_SECRET_KEY` | A persistent secret generated locally with `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `FRONTEND_ORIGINS` | Production Vercel origin or custom frontend origin |
+
+Paste the database URL and Django secret into Render's dashboard. `VITE_WS_ORIGIN` is a public URL that Vite embeds in the browser build. Vercel applies changes to that variable on the next deployment. If you already created the Render service, set the three values in its **Environment** tab. Render's built-in secret generator produces a 44-character value, and FlowDrop's production settings require at least 50 characters. [Render Blueprint secret settings](https://render.com/docs/blueprint-spec#prompting-for-secret-values)
+
+### Verify the live deployment
+
+1. Open `/api/v1/health/` on the Vercel domain and confirm it returns the same JSON as the Render URL. Open `/receive` directly to verify that frontend routes also work after a reload.
+2. Register or sign in, then reload. Your account should stay signed in. This exercises the secure refresh cookie through Vercel's same-origin API rewrite.
+3. Pair two devices on different networks, approve the receiver, and complete a file transfer. Check the browser's Network panel for a WebSocket upgrade to the Render service. This exercises both public signaling and peer connectivity. [Render WebSockets](https://render.com/docs/websocket)
+4. Run `python manage.py check --deploy` with production settings. Schedule `python manage.py cleanup_transfers --retain-days 30` and `python manage.py flushexpiredtokens` using your deployment's job mechanism.
+
+The Blueprint defaults to Render Free and one Daphne instance. Render Free can sleep after 15 minutes without inbound activity and can take about a minute to wake. For an always-on backend, select a paid web service plan. On a paid plan you can move `python manage.py migrate --noinput` to the pre-deploy command and start Daphne separately. Configure a shared `REDIS_URL` before adding Daphne instances so signaling messages reach both peers. Vercel Hobby is intended for personal, noncommercial projects. [Render Free](https://render.com/docs/free) · [Render deploy commands](https://render.com/docs/deploys#pre-deploy-command) · [Vercel Hobby](https://vercel.com/docs/plans/hobby)
+
+The Blueprint enables STUN for discovery and leaves TURN disabled. Some pairs of networks require a TURN relay. Configure one using the optional relay settings below if you need transfers to work across those networks. An established peer connection can carry bytes while signaling reconnects. A peer failure during a cold start will need signaling service availability before negotiation can resume.
 
 ## Environment
 
@@ -30,7 +48,7 @@ No accounts or public infrastructure are provisioned by this repository. Review 
 | `TURN_ENABLED` | Set to `1` to enable credential issuance, `0` to disable |
 | `TURN_URLS`, `TURN_SHARED_SECRET` | Authorized coturn-compatible relay endpoints and server-side shared secret |
 | `TURN_CREDENTIAL_SECONDS` | Expiration for issued TURN credentials |
-| `VITE_WS_ORIGIN` | Published HTTPS/WSS signaling origin when distinct from the frontend |
+| `VITE_WS_ORIGIN` | Render HTTPS origin for the Vercel API rewrite, browser WebSocket URL and frontend content security policy |
 | `VITE_CHUNK_SIZE` | Optional conservative power-of-two message payload from 256 to 16384 bytes |
 | `FLOWDROP_DEV_BACKEND` | Vite development proxy target. Defaults to the local Django service |
 

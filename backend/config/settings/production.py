@@ -6,7 +6,7 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 ALLOWED_HOSTS = values("DJANGO_ALLOWED_HOSTS", os.getenv("RENDER_EXTERNAL_HOSTNAME", ""))
 if (
     len(SECRET_KEY) < 50 or not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS
-    or not os.getenv("FRONTEND_ORIGINS")
+    or not os.getenv("FRONTEND_ORIGINS") or not SIGNAL_ORIGINS
     or any(not origin.startswith("https://") or "*" in origin for origin in SIGNAL_ORIGINS)
 ):
     raise ImproperlyConfigured("Set a strong secret, explicit hosts and HTTPS frontend origins.")
