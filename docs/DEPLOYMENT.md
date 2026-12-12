@@ -9,7 +9,7 @@ SQLite and one in-memory Channels process support local development and browser 
 1. Choose the production Vercel hostname or custom domain. You'll use its full HTTPS origin in Render, for example `https://your-flowdrop.vercel.app`.
 2. Create a Neon PostgreSQL database and copy its TLS connection string from **Connect**. The database stores user and transfer metadata. [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app)
 3. In Render, choose **New → Blueprint**, connect the GitHub repo on `main`, and keep `render.yaml` as the Blueprint path. Fill in the three prompted settings below and deploy. Copy the web service's actual HTTPS URL from the Render dashboard and open `/api/v1/health/` on it. Expect `{"status":"ok"}`. [Render Blueprints](https://render.com/docs/infrastructure-as-code)
-4. In Vercel, import the same GitHub repo and use `main` as the production branch. Set **Root Directory** to `frontend`, **Framework Preset** to **Vite**, **Build Command** to `npm run build`, and **Output Directory** to `dist`. Add the Render HTTPS origin as the **Production** value of `VITE_WS_ORIGIN`, then deploy. The frontend uses the same value to proxy API requests and connect to Render over WSS. [Deploying Git repositories with Vercel](https://vercel.com/docs/git) · [Vercel environment variables](https://vercel.com/docs/environment-variables)
+4. In Vercel, import the same GitHub repo and use `main` as the production branch. Set **Root Directory** to `frontend`, **Framework Preset** to **Vite**, **Build Command** to `npm run build`, and **Output Directory** to `dist`. Add `https://flowdrop-api.onrender.com` as the **Production** value of `VITE_WS_ORIGIN`, then deploy. The static `frontend/vercel.json` proxies API requests to that Render service and allows browser WebSocket connections to it. If you deploy to a different Render host, update the API rewrite, the `connect-src` host in `frontend/vercel.json`, and `VITE_WS_ORIGIN` together. [Deploying Git repositories with Vercel](https://vercel.com/docs/git) · [Vercel environment variables](https://vercel.com/docs/environment-variables)
 5. Check the final frontend domain in Vercel. If it differs from the one you entered in Render, update `FRONTEND_ORIGINS` in Render to match and redeploy the web service. Use the exact origin with the `https://` scheme and omit any path or trailing slash. If you serve the app on multiple production domains, list their exact origins separated by commas.
 
 | Render setting | Value |
@@ -48,7 +48,7 @@ The Blueprint enables STUN for discovery and leaves TURN disabled. Some pairs of
 | `TURN_ENABLED` | Set to `1` to enable credential issuance, `0` to disable |
 | `TURN_URLS`, `TURN_SHARED_SECRET` | Authorized coturn-compatible relay endpoints and server-side shared secret |
 | `TURN_CREDENTIAL_SECONDS` | Expiration for issued TURN credentials |
-| `VITE_WS_ORIGIN` | Render HTTPS origin for the Vercel API rewrite, browser WebSocket URL and frontend content security policy |
+| `VITE_WS_ORIGIN` | Render HTTPS origin for browser WebSocket connections. Match the host in `frontend/vercel.json` |
 | `VITE_CHUNK_SIZE` | Optional conservative power-of-two message payload from 256 to 16384 bytes |
 | `FLOWDROP_DEV_BACKEND` | Vite development proxy target. Defaults to the local Django service |
 
