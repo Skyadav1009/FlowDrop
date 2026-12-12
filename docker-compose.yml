@@ -1,0 +1,18 @@
+services:
+  backend:
+    build: ./backend
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      DJANGO_SETTINGS_MODULE: config.settings.development
+      DATABASE_URL: sqlite:////data/flowdrop.sqlite3
+    volumes:
+      - flowdrop-dev-db:/data
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:5173:5173"]
+    environment:
+      FLOWDROP_DEV_BACKEND: http://backend:8000
+    depends_on: [backend]
+volumes:
+  flowdrop-dev-db:
