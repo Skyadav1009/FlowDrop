@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from channels.db import database_sync_to_async
 from django.db import transaction
+from django.db.models import Subquery
 from django.utils import timezone
 
 from .models import TransferParticipant
@@ -23,7 +24,7 @@ def claim(room_id, token, connection):
 
 
 @database_sync_to_async
-def current(room_id, member_id, connection, *, touch=False):
+def current(room_id, member_id, connection, *, touch=False, include_peer=False):
     now = timezone.now()
     queryset = TransferParticipant.objects.filter(
         pk=member_id, room_id=room_id, connection_id=connection,
@@ -31,15 +32,15 @@ def current(room_id, member_id, connection, *, touch=False):
     )
     if touch and not queryset.update(connection_seen_at=now, last_activity_at=now):
         return None
-    return queryset.values("approved", "role").first()
-
-
-@database_sync_to_async
-def active_peer(room_id, member_id):
-    return TransferParticipant.objects.filter(
-        room_id=room_id, approved=True,
-        connection_seen_at__gt=timezone.now() - timedelta(seconds=STALE_SECONDS),
-    ).exclude(pk=member_id).exclude(connection_id="").values_list("connection_id", flat=True).first()
+    fields = ["approved", "role"]
+    if include_peer:
+        peer = TransferParticipant.objects.filter(
+            room_id=room_id, approved=True,
+            connection_seen_at__gt=now - timedelta(seconds=STALE_SECONDS),
+        ).exclude(pk=member_id).exclude(connection_id="").order_by("pk").values("connection_id")[:1]
+        queryset = queryset.annotate(peer_connection=Subquery(peer))
+        fields.append("peer_connection")
+    return queryset.values(*fields).first()
 
 
 @database_sync_to_async

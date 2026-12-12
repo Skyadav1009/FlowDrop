@@ -80,10 +80,10 @@ class RoomConsumer(AsyncWebsocketConsumer):
         ):
             await self.emit({"type": "error", "message": "This event is unavailable for your role."})
             return
-        state = await self.authorize()
+        state = await self.authorize(include_peer=True)
         if not state or not state["approved"]:
             return
-        peer = await presence.active_peer(self.room_id, self.member)
+        peer = state["peer_connection"]
         if peer:
             await self.channel_layer.group_send(self.group, {
                 "type": "room.relay", "target": peer, "message": message,
@@ -106,8 +106,10 @@ class RoomConsumer(AsyncWebsocketConsumer):
             "role": self.role,
         })
 
-    async def authorize(self, *, touch=False):
-        state = await presence.current(self.room_id, self.member, self.connection, touch=touch)
+    async def authorize(self, *, touch=False, include_peer=False):
+        state = await presence.current(
+            self.room_id, self.member, self.connection, touch=touch, include_peer=include_peer,
+        )
         if not state:
             await self.close(code=4403)
         return state
@@ -133,7 +135,6 @@ class RoomConsumer(AsyncWebsocketConsumer):
     async def room_relay(self, event):
         if event["target"] != self.connection:
             return
-        state = await self.authorize()
-        if (state and state["approved"] and
-                await presence.active_peer(self.room_id, self.member) == event["sender"]):
+        state = await self.authorize(include_peer=True)
+        if state and state["approved"] and state["peer_connection"] == event["sender"]:
             await self.emit(event["message"])

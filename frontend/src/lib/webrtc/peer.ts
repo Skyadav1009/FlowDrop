@@ -144,7 +144,7 @@ export class PeerLink {
     this.deadline = window.setTimeout(() => {
       this.ui.error('Could not connect to the other device. Try the same network, or ask the operator about TURN relay.')
       this.retry(0)
-    }, 21_000)
+    }, 60_000)
     return peer
   }
 
