@@ -48,12 +48,20 @@ The Blueprint enables STUN for discovery and leaves TURN disabled. Some pairs of
 | `TURN_ENABLED` | Set to `1` to enable credential issuance, `0` to disable |
 | `TURN_URLS`, `TURN_SHARED_SECRET` | Authorized coturn-compatible relay endpoints and server-side shared secret |
 | `TURN_CREDENTIAL_SECONDS` | Expiration for issued TURN credentials |
+| `XIRSYS_IDENT`, `XIRSYS_SECRET` | Xirsys account ident and API secret, configured on the backend |
+| `XIRSYS_CHANNEL` | Xirsys channel name, defaults to `flowdrop` |
 | `VITE_WS_ORIGIN` | Render HTTPS origin for browser WebSocket connections. Match the host in `frontend/vercel.json` |
 | `VITE_CHUNK_SIZE` | Optional conservative power-of-two message payload from 256 to 16384 bytes |
 | `FLOWDROP_DEV_BACKEND` | Vite development proxy target. Defaults to the local Django service |
 
-## Optional relay
+## Cross-network transfers with Xirsys TURN
 
-FlowDrop implements the coturn shared-secret credential format. Configure `use-auth-secret`, a private `static-auth-secret`, allocation quotas and bandwidth caps on your relay. Restrict network access and review relay egress rules. Django rate limits requests to the credential endpoint and requires an approved room capability. Set `TURN_ENABLED=0` to stop new credential issuance. Disable allocations at the relay itself to stop current relay traffic. [coturn configuration](https://github.com/coturn/coturn/blob/master/examples/etc/turnserver.conf)
+1. Create a **Developer (free)** account in Xirsys and a channel named `flowdrop`. The Developer plan includes a 500 MB monthly TURN hard cap. When the cap is reached, relaying pauses until the next billing cycle. Direct connections can still use STUN. [Xirsys plans](https://xirsys.com/pricing)
+2. In Render, open the `flowdrop-api` service’s **Environment** tab. Set `TURN_ENABLED=1` along with `XIRSYS_IDENT`, `XIRSYS_SECRET`, and `XIRSYS_CHANNEL=flowdrop`. Enter credential values directly in Render and choose **Save, rebuild, and deploy**. [Xirsys TURN API](https://docs.xirsys.com/api/turn) · [Render environment settings](https://render.com/docs/configure-environment-variables)
+3. Open a fresh transfer room on two different networks, approve the receiver, and transfer a small file. FlowDrop displays **TURN relay** if a relayed route is selected, or **Direct P2P** when it finds a direct route.
 
-Cloudflare is an alternative relay provider with its own credential generation API. FlowDrop currently supports coturn-compatible credentials. A relay provider controls billing and hard spending caps. Review its published pricing, limits and spending controls before enabling metered relay traffic. [Cloudflare TURN FAQ](https://developers.cloudflare.com/realtime/turn/faq/)
+Render sends the Xirsys account secret over HTTPS to issue temporary credentials. Approved room members receive only the short-lived WebRTC credentials. If the provider is unavailable, FlowDrop keeps STUN discovery available. Relay traffic counts toward the provider’s hard cap, so the free plan is suitable for small transfers.
+
+## Self-hosted TURN
+
+FlowDrop also supports the coturn shared-secret credential format. Use `TURN_URLS` and `TURN_SHARED_SECRET` with `TURN_ENABLED=1` to select it. Configure `use-auth-secret`, a private `static-auth-secret`, allocation quotas and bandwidth caps on your publicly reachable relay. Django rate limits requests to the credential endpoint and requires an approved room capability. Set `TURN_ENABLED=0` to stop new credential issuance. Disable allocations at the relay itself to stop current relay traffic. [coturn configuration](https://github.com/coturn/coturn/blob/master/examples/etc/turnserver.conf)

@@ -1,11 +1,5 @@
-import base64
-import hashlib
-import hmac
-import time
-
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
-from django.conf import settings
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import ListAPIView
@@ -14,6 +8,7 @@ from rest_framework.response import Response
 
 from common.api import PublicAPIView
 from . import services
+from .ice import ice_servers
 from .models import HistoryEntry, TransferSession
 from .permissions import RoomCapability
 from .serializers import (
@@ -151,16 +146,7 @@ class IceView(ApprovedRoomView):
 
     @extend_schema(parameters=[ROOM_TOKEN], responses=IceConfigSerializer)
     def get(self, request, room_id):
-        servers = [{"urls": settings.STUN_URLS}] if settings.STUN_URLS else []
-        if settings.TURN_ENABLED and settings.TURN_URLS and settings.TURN_SHARED_SECRET:
-            expires = int(time.time()) + settings.TURN_CREDENTIAL_SECONDS
-            username = f"{expires}:{self.member.id}"
-            mac = hmac.new(settings.TURN_SHARED_SECRET.encode(), username.encode(), hashlib.sha1)
-            servers.append({
-                "urls": settings.TURN_URLS, "username": username,
-                "credential": base64.b64encode(mac.digest()).decode(),
-            })
-        response = Response({"iceServers": servers})
+        response = Response({"iceServers": ice_servers(self.member.id)})
         response["Cache-Control"] = "no-store"
         return response
 

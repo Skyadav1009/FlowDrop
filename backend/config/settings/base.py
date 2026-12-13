@@ -127,3 +127,6 @@ TURN_URLS = values("TURN_URLS")
 TURN_SHARED_SECRET = os.getenv("TURN_SHARED_SECRET", "")
 TURN_ENABLED = os.getenv("TURN_ENABLED") == "1"
 TURN_CREDENTIAL_SECONDS = int(os.getenv("TURN_CREDENTIAL_SECONDS", "3600"))
+XIRSYS_IDENT = os.getenv("XIRSYS_IDENT", "").strip()
+XIRSYS_SECRET = os.getenv("XIRSYS_SECRET", "").strip()
+XIRSYS_CHANNEL = os.getenv("XIRSYS_CHANNEL", "flowdrop").strip()

@@ -1,4 +1,7 @@
+import base64
+import json
 from datetime import timedelta
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth.models import AnonymousUser
@@ -90,6 +93,62 @@ class RoomTests(TestCase):
         server = response.data["iceServers"][-1]
         self.assertTrue(server["username"].endswith(room["participant_id"]))
         self.assertNotEqual(server["credential"], "test-only")
+
+    @override_settings(TURN_ENABLED=True, TURN_URLS=[], TURN_SHARED_SECRET="", XIRSYS_IDENT="test-ident",
+                       XIRSYS_SECRET="test-account-secret", XIRSYS_CHANNEL="flowdrop", TURN_CREDENTIAL_SECONDS=3600,
+                       STUN_URLS=["stun:local.test"])
+    @patch("transfers.ice.http.client.HTTPSConnection")
+    def test_xirsys_ice_issues_and_reuses_temporary_credentials_for_approved_members(self, https):
+        server = {"urls": ["turns:relay.example.test:443?transport=tcp"], "username": "temporary-user",
+                  "credential": "temporary-password"}
+        connection = https.return_value
+        upstream = connection.getresponse.return_value
+        upstream.status = 200
+        upstream.read.return_value = json.dumps({"s": "ok", "v": {"iceServers": [
+            {**server, "unused": "test-account-secret"},
+        ]}}).encode()
+
+        room = self.room()
+        receiver = self.join(room).data
+        url = API + f"rooms/{room['id']}/ice-servers/"
+        self.assertEqual(self.browser.get(url).status_code, 403)
+        self.assertEqual(self.browser.get(url, HTTP_X_ROOM_TOKEN=receiver["token"]).status_code, 403)
+        https.assert_not_called()
+        self.assertEqual(self.decide(room, receiver).status_code, 200)
+
+        for _ in range(2):
+            response = self.browser.get(url, HTTP_X_ROOM_TOKEN=receiver["token"])
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Cache-Control"], "no-store")
+            self.assertEqual(response.data["iceServers"], [{"urls": ["stun:local.test"]}, server])
+
+        https.assert_called_once_with("global.xirsys.net", timeout=4)
+        authorization = base64.b64encode(b"test-ident:test-account-secret").decode("ascii")
+        connection.request.assert_called_once_with(
+            "PUT", "/_turn/flowdrop?webrtc=1&expire=3600",
+            headers={"Authorization": f"Basic {authorization}", "Accept": "application/json"},
+        )
+        connection.close.assert_called_once()
+
+    @override_settings(TURN_ENABLED=True, TURN_URLS=[], TURN_SHARED_SECRET="", XIRSYS_IDENT="test-ident",
+                       XIRSYS_SECRET="test-account-secret", XIRSYS_CHANNEL="flowdrop", STUN_URLS=["stun:local.test"])
+    @patch("transfers.ice.http.client.HTTPSConnection")
+    def test_xirsys_timeouts_and_error_responses_keep_direct_ice_available(self, https):
+        connection = https.return_value
+        upstream = connection.getresponse.return_value
+        room = self.room()
+        url = API + f"rooms/{room['id']}/ice-servers/"
+        scenarios = [(TimeoutError, None, None), (None, 429, b""), (None, 200, b'{"s":"ok","v":{}}')]
+        for error, status, body in scenarios:
+            with self.subTest(error=error, status=status, body=body):
+                connection.request.side_effect = error
+                upstream.status = status
+                upstream.read.return_value = body
+                with self.assertLogs("transfers.ice", level="WARNING"):
+                    response = self.browser.get(url, HTTP_X_ROOM_TOKEN=room["token"])
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.data["iceServers"], [{"urls": ["stun:local.test"]}])
+        self.assertEqual(https.call_count, len(scenarios))
 
     def test_limits_and_database_roles(self):
         room = self.room()
